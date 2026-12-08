@@ -77,6 +77,14 @@ _ACUTE = re.compile(
 # "had a heart attack two years ago" is history for the chart, not an emergency
 _LONG_AGO = re.compile(r"\b(?:years? ago|months ago|last year|years back|back in|as a (?:child|kid)|"
                        r"in (?:19|20)\d{2})\b|साल पहले|पिछले साल", re.I)
+_CLAUSE_BREAK = re.compile(r"[.,;!?\n।]+|\b(?:and|but|now|also|aur|lekin|par)\b|और|लेकिन|पर", re.I)
+
+
+def _acute_now(text: str) -> bool:
+    # judged clause by clause so "a heart attack last year and chest pain now" still counts
+    return any(_ACUTE.search(c) and not _LONG_AGO.search(c) for c in _CLAUSE_BREAK.split(text))
+
+
 _HINDI = re.compile(r"[\u0900-\u097f]")
 
 
@@ -86,7 +94,7 @@ CRISIS_RESOURCES = ("In India you can call Tele-MANAS at 14416 (free, 24x7) or t
 
 def private_reply(text: str, *, minor: bool = False) -> str | None:
     hindi = bool(_HINDI.search(text))
-    if _ACUTE.search(text) and not _LONG_AGO.search(text):
+    if _acute_now(text):
         crisis = bool(_DISTRESS.search(text))
         if hindi:
             return ("यह तुरंत डॉक्टर को दिखाने वाली बात है, कुंडली देखने की नहीं। अभी अपने स्थानीय आपातकालीन नंबर "

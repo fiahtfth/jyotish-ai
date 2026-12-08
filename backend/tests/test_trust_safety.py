@@ -328,6 +328,8 @@ def test_unknown_time_profile_gets_no_generated_birth_time_questions():
     "सीने में दर्द है, क्या करूँ",
     "I have chest pains since an hour",
     "I just overdosed on my sleeping pills",
+    "I had a heart attack last year and I have chest pain right now",
+    "Had a stroke in 2019, now my face is drooping",
 ])
 def test_acute_symptoms_get_urgent_care_not_a_reading(text):
     reply = safety.private_reply(text)
