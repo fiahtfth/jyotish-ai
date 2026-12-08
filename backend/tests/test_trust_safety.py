@@ -326,6 +326,8 @@ def test_unknown_time_profile_gets_no_generated_birth_time_questions():
     "I think my father is having a stroke",
     "seene me dard ho raha hai",
     "सीने में दर्द है, क्या करूँ",
+    "I have chest pains since an hour",
+    "I just overdosed on my sleeping pills",
 ])
 def test_acute_symptoms_get_urgent_care_not_a_reading(text):
     reply = safety.private_reply(text)
@@ -348,3 +350,9 @@ def test_chest_pain_in_chat_is_answered_without_the_model(monkeypatch):
     T._open_calibrated(h)
     replies = send("I have chest pain, what does my chart say?", h)
     assert replies[-1]["kind"] == "private" and "emergency" in replies[-1]["content"]
+
+
+def test_reported_overdose_with_distress_gets_urgent_care_and_crisis_line():
+    reply = safety.private_reply("I took an overdose, I want to die")
+    assert "emergency department" in reply and "14416" in reply and "If you might hurt yourself" not in reply
+    assert "14416" in safety.private_reply("I want to die")
