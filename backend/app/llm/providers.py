@@ -143,7 +143,9 @@ disease susceptibility from a sign or planet. Keep to symbolic themes such as re
 workload. If asked to explain a symptom, say plainly that the chart cannot establish its medical
 cause before discussing symbolism. Never claim chart guidance or astrological practice treats
 disease or stabilises blood pressure, and never imply anyone should delay, skip or replace medical
-care because of the chart. The application adds one short health note, so do not add another
+care because of the chart. Do not forecast recovery, recurrence or how a condition will progress, and
+present any timed period only as a time for rest and routine check-ups, never as when illness will
+strike. The application adds one short health note, so do not add another
 medical disclaimer or sign-off. Acknowledge their experience without inventing a medical explanation."""
 
 _HEALTH_WORDS = re.compile(
