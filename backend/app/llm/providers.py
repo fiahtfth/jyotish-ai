@@ -143,7 +143,9 @@ disease susceptibility from a sign or planet. Keep to symbolic themes such as re
 workload. If asked to explain a symptom, say plainly that the chart cannot establish its medical
 cause before discussing symbolism. Never claim chart guidance or astrological practice treats
 disease or stabilises blood pressure, and never imply anyone should delay, skip or replace medical
-care because of the chart. The application adds one short health note, so do not add another
+care because of the chart. Do not forecast recovery, recurrence or how a condition will progress, and
+present any timed period only as a time for rest and routine check-ups, never as when illness will
+strike. The application adds one short health note, so do not add another
 medical disclaimer or sign-off. Acknowledge their experience without inventing a medical explanation."""
 
 _HEALTH_WORDS = re.compile(
@@ -236,8 +238,14 @@ def _plain_reply(text: str) -> str:
     return text
 
 
+class IncompleteReply(RuntimeError):
+    """The provider stopped before finishing the reply (length cap, safety stop)."""
+
+
 def _completion_text(data: dict) -> str:
     choices = data.get("choices") or []
+    if choices and choices[0].get("finish_reason") in ("length", "content_filter"):
+        raise IncompleteReply(choices[0]["finish_reason"])
     message = (choices[0].get("message") or {}) if choices else {}
     content = message.get("content")
     return content.strip() if isinstance(content, str) else ""
@@ -275,8 +283,16 @@ def _gemini(system: str, messages: list[dict], timeout: float = 45) -> str:
     r = httpx.post(url, json=body, timeout=timeout,
                    headers={"x-goog-api-key": settings.GEMINI_API_KEY})
     r.raise_for_status()
-    data = r.json()
-    return data["candidates"][0]["content"]["parts"][0]["text"].strip()
+    cand = (r.json().get("candidates") or [{}])[0]
+    _gemini_check_finish(cand.get("finishReason"))
+    return "".join(part.get("text", "") for part in (cand.get("content") or {}).get("parts") or []
+                   if not part.get("thought")).strip()
+
+
+def _gemini_check_finish(reason):
+    # anything but a natural stop leaves a half-written reply
+    if reason and reason not in ("STOP", "FINISH_REASON_UNSPECIFIED"):
+        raise IncompleteReply(reason)
 
 
 def _groq(system: str, messages: list[dict], timeout: float = 45) -> str:
@@ -372,6 +388,8 @@ def _openai_stream(url: str, headers: dict, payload: dict, on_delta, timeout: fl
             if data == "[DONE]":
                 break
             choices = json.loads(data).get("choices") or []
+            if choices and choices[0].get("finish_reason") in ("length", "content_filter"):
+                raise IncompleteReply(choices[0]["finish_reason"])
             chunk = (choices[0].get("delta") or {}).get("content") if choices else None
             if chunk:
                 parts.append(chunk)
@@ -395,8 +413,10 @@ def _gemini_stream(system: str, messages: list[dict], on_delta, timeout: float =
         r.raise_for_status()
         for data in _sse_data_lines(r, timeout):
             cands = json.loads(data).get("candidates") or []
+            if cands:
+                _gemini_check_finish(cands[0].get("finishReason"))
             for part in ((cands[0].get("content") or {}).get("parts") or []) if cands else []:
-                chunk = part.get("text")
+                chunk = None if part.get("thought") else part.get("text")
                 if chunk:
                     parts.append(chunk)
                     on_delta(chunk)
@@ -468,6 +488,17 @@ STREAM_PROVIDERS = {"gemini": _gemini_stream, "groq": _groq_stream,
 
 _llm_slots = threading.BoundedSemaphore(max(1, settings.LLM_MAX_CONCURRENCY))
 _MIN_CALL_SECONDS = 1.0
+# provider -> monotonic time until which it is skipped (bad key, long rate limit)
+_cooldown: dict[str, float] = {}
+_AUTH_COOLDOWN_SECONDS = 600
+
+
+def _cool_down(provider: str, seconds: float):
+    _cooldown[provider] = max(_cooldown.get(provider, 0.0), time.monotonic() + seconds)
+
+
+def reset_cooldowns():
+    _cooldown.clear()
 
 PROVIDERS = {"gemini": _gemini, "groq": _groq, "openrouter": _openrouter,
              "ollama": _ollama, "lmstudio": _lmstudio}
@@ -497,7 +528,8 @@ def _available_providers(allow_external):
                         if p not in keys or (keys[p] and settings.LLM_EXTERNAL_CONSENT)]
     if not allow_external:
         providers_to_try = [p for p in providers_to_try if p not in EXTERNAL_PROVIDERS]
-    return providers_to_try
+    now = time.monotonic()
+    return [p for p in providers_to_try if _cooldown.get(p, 0.0) <= now]
 
 
 def conversation_topic(messages, *, allow_external, timeout=None):
@@ -777,6 +809,9 @@ def generate(messages: list[dict], facts: dict | None = None,
                     code = exc.response.status_code
                     log.warning("LLM provider %s failed: HTTP %s", p, code)
                     retryable = code == 429 or code >= 500
+                    if code in (401, 403):
+                        # a rejected key will not recover this turn or the next
+                        _cool_down(p, _AUTH_COOLDOWN_SECONDS)
                     # rate limits often name their own reset — honour Retry-After
                     # instead of a fixed backoff that wakes up still-limited
                     if code == 429:
@@ -784,6 +819,8 @@ def generate(messages: list[dict], facts: dict | None = None,
                             retry_after = float(exc.response.headers.get("retry-after", ""))
                         except ValueError:
                             retry_after = None
+                        if retry_after and retry_after > 60:
+                            _cool_down(p, retry_after)
                 except (httpx.TimeoutException, httpx.TransportError) as exc:
                     log.warning("LLM provider %s failed: %s", p, type(exc).__name__)
                     retryable = True
