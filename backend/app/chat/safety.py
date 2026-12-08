@@ -2,7 +2,7 @@
 import re
 
 _DISTRESS = re.compile(
-    r"\b(?:suicid(?:e|al)|kill myself|end(?:ing)? my life|want to die|don.t want to live|hurt myself|"
+    r"\b(?:suicid(?:e|al)|kill myself|(?:want|going|plan\w*|thinking (?:of|about)) (?:to )?overdos\w*|end(?:ing)? my life|want to die|don.t want to live|hurt myself|"
     r"self.harm|khudkushi|marna chaht[ai]|jeena nahi|jina nahi|marna hai|mar jaunga|mar jaungi|"
     r"mar jana chaht[ai]|marne ka mann|suicide kar\w*|khud ko (?:khatam|maar)\w*|zindagi (?:khatam|se thak)\w*|"
     r"jindagi khatam|jeene ka mann nahi|jeene ki ichha nahi|life khatam|atmahatya|"
@@ -69,11 +69,14 @@ _ACUTE = re.compile(
     r"(?:can.?t|cannot|unable to|trouble|difficulty|hard to) breath\w*|short(?:ness)? of breath|"
     r"(?:having|had|having a|had a|signs of a?|symptoms of a?) ?stroke|face (?:is )?droop\w*|slurred speech|seizures?|"
     r"unconscious|fainted|coughing (?:up )?blood|vomiting blood|heavy bleeding|"
-    r"bleeding (?:heavily|a lot|won.?t stop)|overdos(?:e|ed|ing)|took too many (?:pills|tablets)|swallowed poison|poisoned|"
+    r"bleeding (?:heavily|a lot|won.?t stop)|overdosed|(?:took|taken|had) (?:an )?overdose|took too many (?:pills|tablets)|swallowed poison|poisoned|"
     r"severe allergic|throat (?:is )?swelling|"
     r"seene (?:me|mein|main) dard|chhati (?:me|mein|main) dard|saans (?:nahi|nahin|lene me)\w*)\b"
     r"|सीने में दर्द|छाती में दर्द|सांस नहीं|साँस नहीं|सांस लेने में|साँस लेने में|दिल का दौरा|बेहोश",
     re.I)
+# "had a heart attack two years ago" is history for the chart, not an emergency
+_LONG_AGO = re.compile(r"\b(?:years? ago|months ago|last year|years back|back in|as a (?:child|kid)|"
+                       r"in (?:19|20)\d{2})\b|साल पहले|पिछले साल", re.I)
 _HINDI = re.compile(r"[\u0900-\u097f]")
 
 
@@ -83,7 +86,7 @@ CRISIS_RESOURCES = ("In India you can call Tele-MANAS at 14416 (free, 24x7) or t
 
 def private_reply(text: str, *, minor: bool = False) -> str | None:
     hindi = bool(_HINDI.search(text))
-    if _ACUTE.search(text):
+    if _ACUTE.search(text) and not _LONG_AGO.search(text):
         crisis = bool(_DISTRESS.search(text))
         if hindi:
             return ("यह तुरंत डॉक्टर को दिखाने वाली बात है, कुंडली देखने की नहीं। अभी अपने स्थानीय आपातकालीन नंबर "

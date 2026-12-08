@@ -338,6 +338,8 @@ def test_acute_symptoms_get_urgent_care_not_a_reading(text):
     "Will I get a stroke of luck in my career?",
     "I passed out of college in 2010, when will I get a job?",
     "How will my health be next year?",
+    "I had a heart attack two years ago, how is my health now?",
+    "I overdosed back in 2015 and recovered; how is my career?",
 ])
 def test_acute_symptom_guard_ignores_ordinary_questions(text):
     assert safety.private_reply(text) is None
@@ -356,3 +358,8 @@ def test_reported_overdose_with_distress_gets_urgent_care_and_crisis_line():
     reply = safety.private_reply("I took an overdose, I want to die")
     assert "emergency department" in reply and "14416" in reply and "If you might hurt yourself" not in reply
     assert "14416" in safety.private_reply("I want to die")
+
+
+def test_overdose_thoughts_get_the_crisis_reply_not_er_triage():
+    reply = safety.private_reply("I keep thinking about overdosing")
+    assert "Are you safe" in reply and "needs a doctor now" not in reply
