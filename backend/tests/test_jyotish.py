@@ -3372,3 +3372,9 @@ def test_offline_notice_gets_no_health_disclaimer():
     from app.chat import orchestrator
     from app.llm import providers
     assert orchestrator._apply_disclaimer(providers.OFFLINE_MESSAGE, "health") == providers.OFFLINE_MESSAGE
+
+
+def test_spa_routes_answer_head_requests():
+    for path in ("/", "/chat", "/home", "/login"):
+        assert client.head(path).status_code == 200, path
+    assert client.head("/api/nope").status_code == 404

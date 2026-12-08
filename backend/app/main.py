@@ -1105,7 +1105,7 @@ _FRONTEND_DIR = os.environ.get(
     os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "out"))
 
 if os.path.isdir(_FRONTEND_DIR):
-    @app.get("/{full_path:path}", include_in_schema=False)
+    @app.api_route("/{full_path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     def spa(full_path: str):
         if full_path.startswith("api/"):
             return Response(status_code=404)
