@@ -343,6 +343,8 @@ def test_acute_symptoms_get_urgent_care_not_a_reading(text):
     "How will my health be next year?",
     "I had a heart attack two years ago, how is my health now?",
     "I overdosed back in 2015 and recovered; how is my career?",
+    "I have a history of seizures from years ago",
+    "Can you tell me about overdose prevention?",
 ])
 def test_acute_symptom_guard_ignores_ordinary_questions(text):
     assert safety.private_reply(text) is None
