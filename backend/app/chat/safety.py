@@ -2,7 +2,7 @@
 import re
 
 _DISTRESS = re.compile(
-    r"\b(?:suicid(?:e|al)|kill myself|(?:want|going|gonna|about|plan\w*) to overdose|(?:thinking (?:of|about)|considering) overdosing|end(?:ing)? my life|want to die|don.t want to live|hurt myself|"
+    r"\b(?:suicid(?:e|al)|kill myself|(?:(?:want|going|about|plan\w*) to|gonna) overdose|(?:thinking (?:of|about)|considering) overdosing|end(?:ing)? my life|want to die|don.t want to live|hurt myself|"
     r"self.harm|khudkushi|marna chaht[ai]|jeena nahi|jina nahi|marna hai|mar jaunga|mar jaungi|"
     r"mar jana chaht[ai]|marne ka mann|suicide kar\w*|khud ko (?:khatam|maar)\w*|zindagi (?:khatam|se thak)\w*|"
     r"jindagi khatam|jeene ka mann nahi|jeene ki ichha nahi|life khatam|atmahatya|"
@@ -85,10 +85,14 @@ _PRESENT = re.compile(r"\b(?:i have(?! (?:a )?history)|i've got|i am|i'm|having|
 
 def _acute_now(text: str) -> bool:
     # judged clause by clause so "a heart attack last year and chest pain now" still counts
-    return any(_ACUTE.search(c) and (_PRESENT.search(c) or not _LONG_AGO.search(c))
-               for c in _CLAUSE_BREAK.split(text))
+    clauses = [c for c in _CLAUSE_BREAK.split(text) if _ACUTE.search(c)]
+    return bool(clauses) and (_RECURS.search(text) is not None or any(
+        _PRESENT.search(c) or not _LONG_AGO.search(c) for c in clauses))
 
 
+# "...chest pain from last year, and it's back now" (anywhere in the message)
+_RECURS = re.compile(r"\b(?:(?:it|it's|it is|they're|they are) back|came back|coming back|(?:happening|started|starting|having it|got it) again|returned|recurr\w*|"
+                     r"right now|still (?:have|having|getting))\b|फिर से|दोबारा|अभी", re.I)
 _HINDI = re.compile(r"[\u0900-\u097f]")
 
 
