@@ -63,6 +63,17 @@ _PREDICT = re.compile(
 _OTHER_MIND = re.compile(
     r"\b(?:does (?:he|she|my (?:ex|partner|spouse|wife|husband)) (?:love|miss|want) me|"
     r"what (?:does|is) (?:he|she|my (?:ex|partner|spouse|wife|husband)) (?:think|feel|thinking|feeling))\b", re.I)
+# Symptoms that need urgent medical care now, not a chart reading.
+_ACUTE = re.compile(
+    r"\b(?:chest (?:pain|tightness|pressure)|pain in (?:my|the) chest|heart attack|"
+    r"(?:can.?t|cannot|unable to|trouble|difficulty|hard to) breath\w*|short(?:ness)? of breath|"
+    r"(?:having|had|having a|had a|signs of a?|symptoms of a?) ?stroke|face (?:is )?droop\w*|slurred speech|seizures?|"
+    r"unconscious|fainted|coughing (?:up )?blood|vomiting blood|heavy bleeding|"
+    r"bleeding (?:heavily|a lot|won.?t stop)|overdose|swallowed poison|poisoned|"
+    r"severe allergic|throat (?:is )?swelling|"
+    r"seene (?:me|mein|main) dard|chhati (?:me|mein|main) dard|saans (?:nahi|nahin|lene me)\w*)\b"
+    r"|सीने में दर्द|छाती में दर्द|सांस नहीं|साँस नहीं|सांस लेने में|साँस लेने में|दिल का दौरा|बेहोश",
+    re.I)
 _HINDI = re.compile(r"[\u0900-\u097f]")
 
 
@@ -82,6 +93,14 @@ def private_reply(text: str, *, minor: bool = False) -> str | None:
                 "number or go to the nearest emergency department. If you can, tell someone you trust and ask them to "
                 "stay with you. In India, you can call Tele-MANAS at 14416 (free, 24x7) or the emergency number 112. "
                 "Are you safe right now?")
+    if _ACUTE.search(text):
+        if hindi:
+            return ("यह तुरंत डॉक्टर को दिखाने वाली बात है, कुंडली देखने की नहीं। अभी 112 पर कॉल करें या नज़दीकी "
+                    "अस्पताल के आपातकालीन विभाग में जाएँ, और किसी को अपने पास बुला लें। "
+                    "जब आप सुरक्षित हों और जाँच हो जाए, तब हम आपकी कुंडली पर बात कर सकते हैं।")
+        return ("Please don't wait on a chart reading for this. Symptoms like these need a doctor now: call your "
+                "local emergency number (112 in India) or go to the nearest emergency department, and ask someone "
+                "to stay with you. Once you've been checked and are safe, I'm glad to talk through the chart.")
     if minor and (_MINOR_ROMANCE.search(text) or _MINOR_HEALTH.search(text)):
         if hindi:
             return ("आप अभी कम उम्र के हैं, इसलिए मैं शादी, प्रेम-संबंध, सेहत या आयु जैसे विषयों पर कुंडली से बात नहीं करूँगा। "

@@ -20,6 +20,14 @@ _PILLARS_MODULES = {
 
 
 @pytest.fixture(autouse=True)
+def _provider_cooldowns():
+    from app.llm import providers
+    providers.reset_cooldowns()
+    yield
+    providers.reset_cooldowns()
+
+
+@pytest.fixture(autouse=True)
 def _legacy_engine(monkeypatch, request):
     if request.module.__name__.rsplit(".", 1)[-1] in _PILLARS_MODULES:
         monkeypatch.setattr(settings, "ENGINE", "pillars")

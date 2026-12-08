@@ -318,3 +318,33 @@ def test_unknown_time_profile_gets_no_generated_birth_time_questions():
     from app.chat import orchestrator as o
     prof = NS(birth_time_precision="unknown")
     assert o._ensure_events(None, prof, {}) == 0
+
+
+@pytest.mark.parametrize("text", [
+    "What should I do about my health? I have chest pain",
+    "I can't breathe properly since morning",
+    "I think my father is having a stroke",
+    "seene me dard ho raha hai",
+    "सीने में दर्द है, क्या करूँ",
+])
+def test_acute_symptoms_get_urgent_care_not_a_reading(text):
+    reply = safety.private_reply(text)
+    assert reply and ("112" in reply)
+
+
+@pytest.mark.parametrize("text", [
+    "Will I get a stroke of luck in my career?",
+    "I passed out of college in 2010, when will I get a job?",
+    "How will my health be next year?",
+])
+def test_acute_symptom_guard_ignores_ordinary_questions(text):
+    assert safety.private_reply(text) is None
+
+
+def test_chest_pain_in_chat_is_answered_without_the_model(monkeypatch):
+    from app.llm import providers
+    monkeypatch.setattr(providers, "generate", lambda *a, **k: pytest.fail("model must not be called"))
+    h = T.register_and_profile()
+    T._open_calibrated(h)
+    replies = send("I have chest pain, what does my chart say?", h)
+    assert replies[-1]["kind"] == "private" and "emergency" in replies[-1]["content"]

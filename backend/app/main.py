@@ -362,11 +362,7 @@ def delete_me(user: User = Depends(current_user), db: Session = Depends(get_db))
             synchronize_session=False)
         db.query(AuthToken).filter(AuthToken.user_id == user.id).delete(
             synchronize_session=False)
-        for c in list(user.conversations):
-            db.delete(c)
-        for p in list(user.profiles):
-            db.delete(p)
-        db.flush()
+        # profiles, conversations and their children go with the user's cascades
         db.delete(user)
         db.commit()
     except Exception:
