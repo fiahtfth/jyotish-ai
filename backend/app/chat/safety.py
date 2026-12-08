@@ -2,7 +2,7 @@
 import re
 
 _DISTRESS = re.compile(
-    r"\b(?:suicid(?:e|al)|kill myself|(?:want|going|plan\w*|thinking (?:of|about)) (?:to )?overdos\w*|end(?:ing)? my life|want to die|don.t want to live|hurt myself|"
+    r"\b(?:suicid(?:e|al)|kill myself|(?:want|going|gonna|about|plan\w*|thinking (?:of|about)) (?:to )?overdos\w*|end(?:ing)? my life|want to die|don.t want to live|hurt myself|"
     r"self.harm|khudkushi|marna chaht[ai]|jeena nahi|jina nahi|marna hai|mar jaunga|mar jaungi|"
     r"mar jana chaht[ai]|marne ka mann|suicide kar\w*|khud ko (?:khatam|maar)\w*|zindagi (?:khatam|se thak)\w*|"
     r"jindagi khatam|jeene ka mann nahi|jeene ki ichha nahi|life khatam|atmahatya|"
@@ -77,12 +77,16 @@ _ACUTE = re.compile(
 # "had a heart attack two years ago" is history for the chart, not an emergency
 _LONG_AGO = re.compile(r"\b(?:years? ago|months ago|last year|years back|back in|as a (?:child|kid)|"
                        r"in (?:19|20)\d{2})\b|साल पहले|पिछले साल", re.I)
-_CLAUSE_BREAK = re.compile(r"[.,;!?\n।]+|\b(?:and|but|now|also|aur|lekin|par)\b|और|लेकिन|पर", re.I)
+_CLAUSE_BREAK = re.compile(r"[.,;!?\n।]+|\b(?:and|but|also|aur|lekin|par)\b|और|लेकिन|पर", re.I)
+# "the same chest pain I had last year" is happening now
+_PRESENT = re.compile(r"\b(?:i have|i've got|i am|i'm|having|right now|now|today|tonight|since|again|still|"
+                      r"hai|ho raha|ho rahi)\b|है|हो रहा|हो रही|अभी", re.I)
 
 
 def _acute_now(text: str) -> bool:
     # judged clause by clause so "a heart attack last year and chest pain now" still counts
-    return any(_ACUTE.search(c) and not _LONG_AGO.search(c) for c in _CLAUSE_BREAK.split(text))
+    return any(_ACUTE.search(c) and (_PRESENT.search(c) or not _LONG_AGO.search(c))
+               for c in _CLAUSE_BREAK.split(text))
 
 
 _HINDI = re.compile(r"[\u0900-\u097f]")

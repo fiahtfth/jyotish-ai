@@ -330,6 +330,7 @@ def test_unknown_time_profile_gets_no_generated_birth_time_questions():
     "I just overdosed on my sleeping pills",
     "I had a heart attack last year and I have chest pain right now",
     "Had a stroke in 2019, now my face is drooping",
+    "I have the same chest pain I had last year",
 ])
 def test_acute_symptoms_get_urgent_care_not_a_reading(text):
     reply = safety.private_reply(text)
@@ -363,5 +364,6 @@ def test_reported_overdose_with_distress_gets_urgent_care_and_crisis_line():
 
 
 def test_overdose_thoughts_get_the_crisis_reply_not_er_triage():
-    reply = safety.private_reply("I keep thinking about overdosing")
-    assert "Are you safe" in reply and "needs a doctor now" not in reply
+    for text in ("I keep thinking about overdosing", "I'm about to overdose"):
+        reply = safety.private_reply(text)
+        assert "Are you safe" in reply and "needs a doctor now" not in reply
