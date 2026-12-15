@@ -332,6 +332,7 @@ def test_unknown_time_profile_gets_no_generated_birth_time_questions():
     "Had a stroke in 2019, now my face is drooping",
     "I have the same chest pain I had last year",
     "I have a history of chest pain from last year, and it's back now",
+    "I fainted as a child and it started again this week",
 ])
 def test_acute_symptoms_get_urgent_care_not_a_reading(text):
     reply = safety.private_reply(text)
@@ -346,6 +347,8 @@ def test_acute_symptoms_get_urgent_care_not_a_reading(text):
     "I overdosed back in 2015 and recovered; how is my career?",
     "I have a history of seizures from years ago",
     "Can you tell me about overdose prevention?",
+    "I had a heart attack years ago and it hasn't returned; how is my career?",
+    "I had chest pain last year. Right now I want to know about my career",
 ])
 def test_acute_symptom_guard_ignores_ordinary_questions(text):
     assert safety.private_reply(text) is None
