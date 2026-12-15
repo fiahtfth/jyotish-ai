@@ -84,23 +84,24 @@ _PRESENT = re.compile(r"\b(?:i have(?! (?:a )?history)|i've got|i am|i'm|having|
 
 
 def _acute_now(text: str) -> bool:
-    # judged clause by clause so "a heart attack last year and chest pain now" still counts;
-    # a past symptom also counts when it or the next clause says it has come back
-    clauses = [c for c in _CLAUSE_BREAK.split(text) if c.strip()]
-    for i, c in enumerate(clauses):
-        if not _ACUTE.search(c):
-            continue
-        if _PRESENT.search(c) or not _LONG_AGO.search(c):
-            return True
-        if any(_RECURS.search(n) and not _NEGATED.search(n) for n in clauses[i:i + 2]):
-            return True
-    return False
+    # judged clause by clause so "a heart attack last year and chest pain now" still counts
+    clauses = [c for c in _CLAUSE_BREAK.split(text) if _ACUTE.search(c)]
+    if not clauses:
+        return False
+    if any(_PRESENT.search(c) or not _LONG_AGO.search(c) for c in clauses):
+        return True
+    # a past symptom that has come back, anywhere in the message, errs toward urgent care
+    return _RECURS.search(_DENIED_RECURRENCE.sub(" ", text)) is not None
 
 
-_RECURS = re.compile(r"\b(?:(?:it|it's|it is|they're|they are) back|came back|coming back|"
-                     r"(?:happening|started|starting|having it|got it) again|returned|recurr\w*|"
-                     r"still (?:have|having|getting))\b|फिर से|दोबारा", re.I)
-_NEGATED = re.compile(r"\b(?:not|never|no longer|hasn.?t|haven.?t|hadn.?t|didn.?t|nahi|nahin)\b|नहीं", re.I)
+_RECURS = re.compile(r"\b(?:(?:it|it's|it is|they're|they are|pain is|pain's) back|came back|come back|coming back|"
+                     r"(?:happening|started|starting|having it|got it|feel it) again|returned|recurr\w*|"
+                     r"still (?:have|having|getting|feel)|same (?:thing|pain|problem|symptoms?|feeling)|"
+                     r"(?:happening|feeling it|having it) (?:right )?now)\b|"
+                     r"फिर से|दोबारा|वापस|वही (?:दर्द|तकलीफ|समस्या)|अभी भी|"
+                     r"\b(?:phir se|dobara|wapas|abhi bhi)\b", re.I)
+_DENIED_RECURRENCE = re.compile(r"\b(?:not|never|hasn.?t|haven.?t|hadn.?t|didn.?t|no longer)\s+(?:\w+\s+)?"
+                                r"(?:returned|come back|came back|recurred|happened again|been back)\b", re.I)
 _HINDI = re.compile(r"[\u0900-\u097f]")
 
 

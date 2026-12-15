@@ -333,6 +333,10 @@ def test_unknown_time_profile_gets_no_generated_birth_time_questions():
     "I have the same chest pain I had last year",
     "I have a history of chest pain from last year, and it's back now",
     "I fainted as a child and it started again this week",
+    "I had chest pain last year and it came back, so I haven't gone to work",
+    "I had chest pain last year, it went away after treatment, but now it's back",
+    "I had chest pain last year and I'm feeling the same thing right now",
+    "पिछले साल सीने में दर्द हुआ था, अभी भी वही दर्द है",
 ])
 def test_acute_symptoms_get_urgent_care_not_a_reading(text):
     reply = safety.private_reply(text)
