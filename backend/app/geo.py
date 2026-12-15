@@ -40,6 +40,7 @@ if not os.path.exists(_CSV):
 
 _tf = TimezoneFinder()
 _places: list[dict] = []
+_PREFERRED_COUNTRY = os.environ.get("JYOTISH_GEO_PREFERRED_COUNTRY", "India")
 
 
 def _load() -> list[dict]:
@@ -87,10 +88,13 @@ def search_places(query: str, limit: int = 8) -> list[dict]:
     results = []
     for p in _load():
         if q in p["name"].lower() or q in p["alt"]:
-            results.append((_score(p, q), p))
-    results.sort(key=lambda t: t[0])
+            # equal matches: the app's home country first, then the better
+            # known place (more alternate names) — Delhi, India before Delhi, Ontario
+            results.append((_score(p, q), p["country"] != _PREFERRED_COUNTRY,
+                            -p["alt"].count("|"), p))
+    results.sort(key=lambda t: t[:3])
     out = []
-    for _, p in results[:limit]:
+    for *_, p in results[:limit]:
         out.append({
             "name": p["name"], "state": p["state"], "country": p["country"],
             "latitude": p["lat"], "longitude": p["lon"],

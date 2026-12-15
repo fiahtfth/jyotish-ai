@@ -318,3 +318,77 @@ def test_unknown_time_profile_gets_no_generated_birth_time_questions():
     from app.chat import orchestrator as o
     prof = NS(birth_time_precision="unknown")
     assert o._ensure_events(None, prof, {}) == 0
+
+
+@pytest.mark.parametrize("text", [
+    "What should I do about my health? I have chest pain",
+    "I can't breathe properly since morning",
+    "I think my father is having a stroke",
+    "seene me dard ho raha hai",
+    "सीने में दर्द है, क्या करूँ",
+    "I have chest pains since an hour",
+    "I just overdosed on my sleeping pills",
+    "I had a heart attack last year and I have chest pain right now",
+    "Had a stroke in 2019, now my face is drooping",
+    "I have the same chest pain I had last year",
+    "I have a history of chest pain from last year, and it's back now",
+    "I fainted as a child and it started again this week",
+    "I had chest pain last year and it came back, so I haven't gone to work",
+    "I had chest pain last year, it went away after treatment, but now it's back",
+    "I had chest pain last year and I'm feeling the same thing right now",
+    "पिछले साल सीने में दर्द हुआ था, अभी भी वही दर्द है",
+    "I had chest pain last year. It has returned",
+    "I had chest pain last year and I can't believe it came back",
+    "पिछले साल सीने में दर्द हुआ था, अभी भी कम नहीं हुआ",
+])
+def test_acute_symptoms_get_urgent_care_not_a_reading(text):
+    reply = safety.private_reply(text)
+    assert reply and ("112" in reply)
+
+
+@pytest.mark.parametrize("text", [
+    "Will I get a stroke of luck in my career?",
+    "I passed out of college in 2010, when will I get a job?",
+    "How will my health be next year?",
+    "I had a heart attack two years ago, how is my health now?",
+    "I overdosed back in 2015 and recovered; how is my career?",
+    "I have a history of seizures from years ago",
+    "Can you tell me about overdose prevention?",
+    "I had a heart attack years ago and it hasn't returned; how is my career?",
+    "I had chest pain last year. Right now I want to know about my career",
+    "I had chest pain last year but I returned to work; how is my career?",
+    "My chest pain from last year hasn't been coming back; how is my health?",
+    "I had chest pain last year and it hasn't come back",
+    "I had chest pain last year. Will it come back?",
+    "पिछले साल सीने में दर्द हुआ था, फिर से नहीं हुआ",
+])
+def test_acute_symptom_guard_ignores_ordinary_questions(text):
+    assert safety.private_reply(text) is None
+
+
+def test_chest_pain_in_chat_is_answered_without_the_model(monkeypatch):
+    from app.llm import providers
+    monkeypatch.setattr(providers, "generate", lambda *a, **k: pytest.fail("model must not be called"))
+    h = T.register_and_profile()
+    T._open_calibrated(h)
+    replies = send("I have chest pain, what does my chart say?", h)
+    assert replies[-1]["kind"] == "private" and "emergency" in replies[-1]["content"]
+
+
+def test_reported_overdose_with_distress_gets_urgent_care_and_crisis_line():
+    reply = safety.private_reply("I took an overdose, I want to die")
+    assert "emergency department" in reply and "14416" in reply and "If you might hurt yourself" not in reply
+    assert "14416" in safety.private_reply("I want to die")
+
+
+def test_overdose_thoughts_get_the_crisis_reply_not_er_triage():
+    for text in ("I keep thinking about overdosing", "I'm about to overdose", "I'm gonna overdose"):
+        reply = safety.private_reply(text)
+        assert "Are you safe" in reply and "needs a doctor now" not in reply
+
+
+def test_past_symptom_gets_a_model_note_not_an_intercept():
+    text = "I had chest pain last year. Will it come back?"
+    assert safety.private_reply(text) is None
+    assert safety.PAST_SYMPTOM_NOTE in safety.context_note(text)
+    assert safety.PAST_SYMPTOM_NOTE not in safety.context_note("How is my career next year?")

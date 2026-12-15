@@ -197,8 +197,8 @@ export default function Birth() {
         {unknownTime ? <p className="text-sm border border-bord rounded-lg p-3 text-muted">{t("unknownTimeNote")}</p> : (
           <div className="grid grid-cols-3 gap-2">
             <label className="text-xs text-muted col-span-3 -mb-2">{t("timeOfBirth")}</label>
-            <input type="number" required value={hourS} min={1} max={12} onChange={e => setHourS(e.target.value)} className={inp} placeholder={t("hour12")} aria-label={t("hour12")} />
-            <input type="number" required value={minS} min={0} max={59} onChange={e => setMinS(e.target.value)} className={inp} placeholder={t("minute12")} aria-label={t("minute12")} />
+            <input type="number" required value={hourS} min={1} max={12} onChange={e => setHourS(e.target.value)} className={inp} placeholder={t("hourShort")} aria-label={t("hour12")} />
+            <input type="number" required value={minS} min={0} max={59} onChange={e => setMinS(e.target.value)} className={inp} placeholder={t("minute")} aria-label={t("minute12")} />
             <div className="flex rounded-lg overflow-hidden border border-bord text-sm" role="radiogroup" aria-label="AM or PM">
               {(["AM", "PM"] as const).map(v => (
                 <button key={v} type="button" role="radio" aria-checked={ampm === v} onClick={() => setAmpm(v)}

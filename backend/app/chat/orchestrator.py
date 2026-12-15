@@ -348,7 +348,7 @@ def _apply_disclaimer(reply: str, domain: str | None, already_shown: bool = Fals
     """Strip generated boilerplate and append the domain note — once per
     conversation when `already_shown` reports an earlier reply carried it."""
     note = DOMAINS.get(domain or "", {}).get("disclaimer")
-    if note:
+    if note and reply.strip() != providers.OFFLINE_MESSAGE:
         reply = reply.replace(note, "").strip()
         boilerplate = re.compile(
             r"preventive traditional|not (?:a substitute|medical diagnos)|"
@@ -2076,7 +2076,9 @@ def _open_turn_body(db, conv, profile, facts, birth, text, on_delta=None) -> lis
     # cannot time.
     prashna = bool(re.search(
         r"\b(will i|will it|is it (?:going|possible)|kya hoga|hoga kya|kabhi hoga|"
-        r"shall i|should i go|will my)\b", t))
+        r"shall i|should i go|will my)\b", t)) and not re.search(
+        # "how/when/what will my career go" asks for a reading, not a yes/no
+        r"\b(?:how|when|what|where|which|why)\s+(?:will|shall|is it)\b", t)
     if prashna and detect_domain(t):
         domain = detect_domain(t)
         spec = DOMAINS.get(domain)
@@ -2084,6 +2086,8 @@ def _open_turn_body(db, conv, profile, facts, birth, text, on_delta=None) -> lis
         # normal flow; prashna covers the untimed yes/no ask.
         has_period = bool(re.search(
             r"\b(?:19|20)\d{2}\b|this (?:year|month|week)|next (?:year|month|week)|"
+            r"(?:next|coming|in (?:the )?(?:next|coming)?)\s*(?:\d+|few|couple of|two|three|four|five|six|"
+            r"ten|twelve)\s+(?:years?|months?|weeks?)|coming (?:years?|months?)|"
             r"in \d+ (?:years?|months?)|january|february|march|april|may|june|july|"
             r"august|september|october|november|december|kab\b", t))
         # Medical outcomes are never given an astrological verdict.

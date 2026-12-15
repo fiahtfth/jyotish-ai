@@ -3275,3 +3275,106 @@ def test_detect_domain_court_staff_transfer_is_career():
     assert orchestrator.detect_domain("the case was transferred to another bench") == "litigation"
     assert orchestrator.detect_domain("they transferred the case to the high court") == "litigation"
     assert orchestrator.detect_domain("my support case was transferred; will I get promoted?") == "career"
+
+
+@pytest.mark.parametrize("text", [
+    "How will my career go in the next two years?",
+    "when will my career improve",
+    "will my career grow in the coming years",
+    "will i get a promotion in the next 6 months",
+])
+def test_open_or_timed_questions_skip_prashna(text):
+    h = register_and_profile()
+    _open_calibrated(h)
+    replies = send(text, h)
+    assert not any("Prashna cast" in m["content"] for m in replies), replies
+
+
+def test_geo_search_prefers_the_well_known_indian_city():
+    from app import geo
+    assert geo.search_places("Delhi")[0]["country"] == "India"
+    assert geo.search_places("Hyderabad")[0]["state"] == "Telangana"
+    assert geo.search_places("London")[0]["country"] == "United Kingdom"
+
+
+def test_truncated_gemini_reply_falls_back_to_the_next_provider(monkeypatch):
+    from app.llm import providers
+    monkeypatch.setattr(providers.settings, "LLM_PROVIDER", "gemini")
+    monkeypatch.setattr(providers.settings, "GEMINI_API_KEY", "test")
+    monkeypatch.setattr(providers.settings, "GROQ_API_KEY", "test")
+    monkeypatch.setattr(providers.settings, "OPENROUTER_API_KEY", "")
+    monkeypatch.setattr(providers.settings, "LLM_EXTERNAL_CONSENT", True)
+
+    class R:
+        status_code = 200
+
+        def __init__(self, data):
+            self._data = data
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self._data
+
+    def fake_post(url, **kw):
+        if "googleapis" in url:
+            return R({"candidates": [{"finishReason": "MAX_TOKENS",
+                                      "content": {"parts": [{"text": "A job change is likely, with the"}]}}]})
+        return R({"choices": [{"finish_reason": "stop", "message": {"content": "A full reply."}}]})
+
+    monkeypatch.setattr(providers.httpx, "post", fake_post)
+    assert providers.generate([{"role": "user", "content": "hi"}]) == ("A full reply.", "groq")
+
+
+def test_gemini_reply_joins_all_text_parts(monkeypatch):
+    from app.llm import providers
+    monkeypatch.setattr(providers.settings, "GEMINI_API_KEY", "test")
+    monkeypatch.setattr(providers.settings, "LLM_EXTERNAL_CONSENT", True)
+
+    class R:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"candidates": [{"finishReason": "STOP", "content": {"parts": [
+                {"text": "thinking", "thought": True}, {"text": "Part one. "}, {"text": "Part two."}]}}]}
+
+    monkeypatch.setattr(providers.httpx, "post", lambda url, **kw: R())
+    assert providers._gemini("sys", [{"role": "user", "content": "hi"}]) == "Part one. Part two."
+
+
+def test_rejected_key_is_skipped_on_later_turns(monkeypatch):
+    from app.llm import providers
+    monkeypatch.setattr(providers.settings, "LLM_PROVIDER", "openrouter")
+    monkeypatch.setattr(providers.settings, "OPENROUTER_API_KEY", "bad")
+    monkeypatch.setattr(providers.settings, "GROQ_API_KEY", "test")
+    monkeypatch.setattr(providers.settings, "GEMINI_API_KEY", "")
+    monkeypatch.setattr(providers.settings, "LLM_EXTERNAL_CONSENT", True)
+    calls = {"openrouter": 0, "groq": 0}
+
+    def openrouter_401(system, messages, timeout=45):
+        calls["openrouter"] += 1
+        raise _status_error(401)
+
+    def groq_ok(system, messages, timeout=45):
+        calls["groq"] += 1
+        return "ok"
+
+    monkeypatch.setitem(providers.PROVIDERS, "openrouter", openrouter_401)
+    monkeypatch.setitem(providers.PROVIDERS, "groq", groq_ok)
+    for _ in range(3):
+        assert providers.generate([{"role": "user", "content": "hi"}]) == ("ok", "groq")
+    assert calls == {"openrouter": 1, "groq": 3}
+
+
+def test_offline_notice_gets_no_health_disclaimer():
+    from app.chat import orchestrator
+    from app.llm import providers
+    assert orchestrator._apply_disclaimer(providers.OFFLINE_MESSAGE, "health") == providers.OFFLINE_MESSAGE
+
+
+def test_spa_routes_answer_head_requests():
+    for path in ("/", "/chat", "/home", "/login"):
+        assert client.head(path).status_code == 200, path
+    assert client.head("/api/nope").status_code == 404

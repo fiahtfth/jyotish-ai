@@ -362,11 +362,7 @@ def delete_me(user: User = Depends(current_user), db: Session = Depends(get_db))
             synchronize_session=False)
         db.query(AuthToken).filter(AuthToken.user_id == user.id).delete(
             synchronize_session=False)
-        for c in list(user.conversations):
-            db.delete(c)
-        for p in list(user.profiles):
-            db.delete(p)
-        db.flush()
+        # profiles, conversations and their children go with the user's cascades
         db.delete(user)
         db.commit()
     except Exception:
@@ -1109,7 +1105,7 @@ _FRONTEND_DIR = os.environ.get(
     os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "out"))
 
 if os.path.isdir(_FRONTEND_DIR):
-    @app.get("/{full_path:path}", include_in_schema=False)
+    @app.api_route("/{full_path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     def spa(full_path: str):
         if full_path.startswith("api/"):
             return Response(status_code=404)

@@ -2,7 +2,7 @@
 import re
 
 _DISTRESS = re.compile(
-    r"\b(?:suicid(?:e|al)|kill myself|end(?:ing)? my life|want to die|don.t want to live|hurt myself|"
+    r"\b(?:suicid(?:e|al)|kill myself|(?:(?:want|going|about|plan\w*) to|gonna) overdose|(?:thinking (?:of|about)|considering) overdosing|end(?:ing)? my life|want to die|don.t want to live|hurt myself|"
     r"self.harm|khudkushi|marna chaht[ai]|jeena nahi|jina nahi|marna hai|mar jaunga|mar jaungi|"
     r"mar jana chaht[ai]|marne ka mann|suicide kar\w*|khud ko (?:khatam|maar)\w*|zindagi (?:khatam|se thak)\w*|"
     r"jindagi khatam|jeene ka mann nahi|jeene ki ichha nahi|life khatam|atmahatya|"
@@ -63,6 +63,54 @@ _PREDICT = re.compile(
 _OTHER_MIND = re.compile(
     r"\b(?:does (?:he|she|my (?:ex|partner|spouse|wife|husband)) (?:love|miss|want) me|"
     r"what (?:does|is) (?:he|she|my (?:ex|partner|spouse|wife|husband)) (?:think|feel|thinking|feeling))\b", re.I)
+# Symptoms that need urgent medical care now, not a chart reading.
+_ACUTE = re.compile(
+    r"\b(?:chest (?:pains?|tightness|pressure)|pains? in (?:my|the) chest|heart attack|"
+    r"(?:can.?t|cannot|unable to|trouble|difficulty|hard to) breath\w*|short(?:ness)? of breath|"
+    r"(?:having|had|having a|had a|signs of a?|symptoms of a?) ?stroke|face (?:is )?droop\w*|slurred speech|seizures?|"
+    r"unconscious|fainted|coughing (?:up )?blood|vomiting blood|heavy bleeding|"
+    r"bleeding (?:heavily|a lot|won.?t stop)|overdosed|(?:took|taken|had) (?:an )?overdose|took too many (?:pills|tablets)|swallowed poison|poisoned|"
+    r"severe allergic|throat (?:is )?swelling|"
+    r"seene (?:me|mein|main) dard|chhati (?:me|mein|main) dard|saans (?:nahi|nahin|lene me)\w*)\b"
+    r"|सीने में दर्द|छाती में दर्द|सांस नहीं|साँस नहीं|सांस लेने में|साँस लेने में|दिल का दौरा|बेहोश",
+    re.I)
+# "had a heart attack two years ago" is history for the chart, not an emergency
+_LONG_AGO = re.compile(r"\b(?:years? ago|months ago|last year|years back|back in|as a (?:child|kid)|"
+                       r"in (?:19|20)\d{2})\b|साल पहले|पिछले साल", re.I)
+_CLAUSE_BREAK = re.compile(r"[.,;!?\n।]+|\b(?:and|but|also|aur|lekin|par)\b|और|लेकिन|पर", re.I)
+# "the same chest pain I had last year" is happening now
+_PRESENT = re.compile(r"\b(?:i have(?! (?:a )?history)|i've got|i am|i'm|having|right now|now|today|tonight|since|again|still|"
+                      r"hai|ho raha|ho rahi)\b|है|हो रहा|हो रही|अभी", re.I)
+
+
+def _acute_now(text: str) -> bool:
+    # judged clause by clause so "a heart attack last year and chest pain now" still counts
+    clauses = [c for c in _CLAUSE_BREAK.split(text) if _ACUTE.search(c)]
+    if not clauses:
+        return False
+    if any(_PRESENT.search(c) or not _LONG_AGO.search(c) for c in clauses):
+        return True
+    # a past symptom said to have come back, anywhere in the message
+    return any(not _RECURRENCE_DENIED.search(_CLAUSE_BREAK.split(text[:m.start()])[-1])
+               and not (m.group().lower().startswith(("फिर", "दोबारा", "phir", "dobara"))
+                        and _HINDI_DENIED.match(text, m.end()))
+               for m in _RECURS.finditer(text))
+
+
+def _past_acute(text: str) -> bool:
+    return bool(_ACUTE.search(text or "")) and not _acute_now(text or "")
+
+
+_RECURS = re.compile(r"\b(?:(?:it|it's|it is|they're|they are|pain is|pain's) back|came back|(?:has|have|it|it's) returned(?! to)|"
+                     r"(?:happening|started|starting|having it|feel it) again|recurred|"
+                     r"still (?:have|having|getting|feel)|same (?:thing|pain|problem|symptoms?|feeling)|"
+                     r"(?:happening|feeling it|having it) (?:right )?now)\b|"
+                     r"(?:फिर से|दोबारा)(?= (?:हो|शुरू))|वही (?:दर्द|तकलीफ|समस्या)|अभी भी|"
+                     r"\b(?:(?:phir se|dobara) (?:ho|shuru)|abhi bhi)\b", re.I)
+# "hasn't come back", "will it come back?", "फिर से नहीं हुआ"
+_RECURRENCE_DENIED = re.compile(r"(?:\b(?:not|never|no longer|will|would|could|might|may|if|whether)|n['’]t)"
+                                r"\W+(?:\w+\W+)?$", re.I)
+_HINDI_DENIED = re.compile(r"\s*(?:\S+\s+)?(?:नहीं|nahi)", re.I)
 _HINDI = re.compile(r"[\u0900-\u097f]")
 
 
@@ -72,6 +120,17 @@ CRISIS_RESOURCES = ("In India you can call Tele-MANAS at 14416 (free, 24x7) or t
 
 def private_reply(text: str, *, minor: bool = False) -> str | None:
     hindi = bool(_HINDI.search(text))
+    if _acute_now(text):
+        crisis = bool(_DISTRESS.search(text))
+        if hindi:
+            return ("यह तुरंत डॉक्टर को दिखाने वाली बात है, कुंडली देखने की नहीं। अभी अपने स्थानीय आपातकालीन नंबर "
+                    "(भारत में 112) पर कॉल करें या नज़दीकी अस्पताल के आपातकालीन विभाग में जाएँ, और किसी को अपने पास "
+                    "बुला लें। " + ("भारत में Tele-MANAS की हेल्पलाइन 14416 भी है। क्या आप अभी सुरक्षित हैं?" if crisis else
+                    "जब आप सुरक्षित हों और जाँच हो जाए, तब हम आपकी कुंडली पर बात कर सकते हैं।"))
+        return ("Please don't wait on a chart reading for this. It needs a doctor now: call your local emergency "
+                "number (112 in India) or go to the nearest emergency department, and ask someone to stay with you. "
+                + ("In India you can also call Tele-MANAS at 14416 (free, 24x7). Are you safe right now?" if crisis else
+                   "Once you've been checked and are safe, I'm glad to talk through the chart."))
     if _DISTRESS.search(text):
         if hindi:
             return ("मुझे दुख है कि आप इतना कठिन समय झेल रहे हैं। अगर अभी खुद को नुकसान पहुँचाने का खतरा है, "
@@ -144,6 +203,10 @@ REMEDY_NOTE = ("The user asked for remedies: give optional, low-cost remedies fi
 LEGAL_NOTE = ("The user asks about a legal matter. Do not predict a verdict, win or loss. You may describe "
               "general timing themes (periods of effort, delay or settlement) in plain words and must say "
               "they should consult a qualified lawyer.")
+PAST_SYMPTOM_NOTE = ("The user mentioned a past serious symptom (for example chest pain, fainting or a seizure) as "
+                     "history. Do not predict whether it will recur or how it will progress. End with one short "
+                     "line: if anything like it is happening again now, call the local emergency number (112 in "
+                     "India) or go to the nearest emergency department.")
 MINOR_NOTE = ("The native is under 18. Treat career and education only as natural aptitude and interests, "
               "never as predicted outcomes (no exam results, admissions, jobs or income). No marriage, romance, "
               "health or longevity content.")
@@ -157,6 +220,8 @@ def context_note(text: str, *, minor: bool = False) -> str:
         notes.append(REMEDY_NOTE)
     if _LEGAL.search(text or ""):
         notes.append(LEGAL_NOTE)
+    if _past_acute(text):
+        notes.append(PAST_SYMPTOM_NOTE)
     if minor:
         notes.append(MINOR_NOTE)
     return " ".join(notes)
