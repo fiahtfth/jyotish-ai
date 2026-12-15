@@ -92,7 +92,8 @@ def _acute_now(text: str) -> bool:
         return True
     # a past symptom said to have come back, anywhere in the message
     return any(not _RECURRENCE_DENIED.search(_CLAUSE_BREAK.split(text[:m.start()])[-1])
-               and not _HINDI_DENIED.match(text, m.end())
+               and not (m.group().lower().startswith(("फिर", "दोबारा", "phir", "dobara"))
+                        and _HINDI_DENIED.match(text, m.end()))
                for m in _RECURS.finditer(text))
 
 
@@ -100,7 +101,7 @@ def _past_acute(text: str) -> bool:
     return bool(_ACUTE.search(text or "")) and not _acute_now(text or "")
 
 
-_RECURS = re.compile(r"\b(?:(?:it|it's|it is|they're|they are|pain is|pain's) back|came back|"
+_RECURS = re.compile(r"\b(?:(?:it|it's|it is|they're|they are|pain is|pain's) back|came back|(?:has|have|it|it's) returned(?! to)|"
                      r"(?:happening|started|starting|having it|feel it) again|recurred|"
                      r"still (?:have|having|getting|feel)|same (?:thing|pain|problem|symptoms?|feeling)|"
                      r"(?:happening|feeling it|having it) (?:right )?now)\b|"
@@ -108,7 +109,7 @@ _RECURS = re.compile(r"\b(?:(?:it|it's|it is|they're|they are|pain is|pain's) ba
                      r"\b(?:(?:phir se|dobara) (?:ho|shuru)|abhi bhi)\b", re.I)
 # "hasn't come back", "will it come back?", "फिर से नहीं हुआ"
 _RECURRENCE_DENIED = re.compile(r"(?:\b(?:not|never|no longer|will|would|could|might|may|if|whether)|n['’]t)"
-                                r"\W+(?:\w+\W+){0,3}$", re.I)
+                                r"\W+(?:\w+\W+)?$", re.I)
 _HINDI_DENIED = re.compile(r"\s*(?:\S+\s+)?(?:नहीं|nahi)", re.I)
 _HINDI = re.compile(r"[\u0900-\u097f]")
 

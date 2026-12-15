@@ -337,6 +337,9 @@ def test_unknown_time_profile_gets_no_generated_birth_time_questions():
     "I had chest pain last year, it went away after treatment, but now it's back",
     "I had chest pain last year and I'm feeling the same thing right now",
     "पिछले साल सीने में दर्द हुआ था, अभी भी वही दर्द है",
+    "I had chest pain last year. It has returned",
+    "I had chest pain last year and I can't believe it came back",
+    "पिछले साल सीने में दर्द हुआ था, अभी भी कम नहीं हुआ",
 ])
 def test_acute_symptoms_get_urgent_care_not_a_reading(text):
     reply = safety.private_reply(text)
