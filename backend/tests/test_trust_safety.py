@@ -353,6 +353,11 @@ def test_acute_symptoms_get_urgent_care_not_a_reading(text):
     "Can you tell me about overdose prevention?",
     "I had a heart attack years ago and it hasn't returned; how is my career?",
     "I had chest pain last year. Right now I want to know about my career",
+    "I had chest pain last year but I returned to work; how is my career?",
+    "My chest pain from last year hasn't been coming back; how is my health?",
+    "I had chest pain last year and it hasn't come back",
+    "I had chest pain last year. Will it come back?",
+    "पिछले साल सीने में दर्द हुआ था, फिर से नहीं हुआ",
 ])
 def test_acute_symptom_guard_ignores_ordinary_questions(text):
     assert safety.private_reply(text) is None
@@ -377,3 +382,10 @@ def test_overdose_thoughts_get_the_crisis_reply_not_er_triage():
     for text in ("I keep thinking about overdosing", "I'm about to overdose", "I'm gonna overdose"):
         reply = safety.private_reply(text)
         assert "Are you safe" in reply and "needs a doctor now" not in reply
+
+
+def test_past_symptom_gets_a_model_note_not_an_intercept():
+    text = "I had chest pain last year. Will it come back?"
+    assert safety.private_reply(text) is None
+    assert safety.PAST_SYMPTOM_NOTE in safety.context_note(text)
+    assert safety.PAST_SYMPTOM_NOTE not in safety.context_note("How is my career next year?")

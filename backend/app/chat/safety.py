@@ -90,18 +90,26 @@ def _acute_now(text: str) -> bool:
         return False
     if any(_PRESENT.search(c) or not _LONG_AGO.search(c) for c in clauses):
         return True
-    # a past symptom that has come back, anywhere in the message, errs toward urgent care
-    return _RECURS.search(_DENIED_RECURRENCE.sub(" ", text)) is not None
+    # a past symptom said to have come back, anywhere in the message
+    return any(not _RECURRENCE_DENIED.search(_CLAUSE_BREAK.split(text[:m.start()])[-1])
+               and not _HINDI_DENIED.match(text, m.end())
+               for m in _RECURS.finditer(text))
 
 
-_RECURS = re.compile(r"\b(?:(?:it|it's|it is|they're|they are|pain is|pain's) back|came back|come back|coming back|"
-                     r"(?:happening|started|starting|having it|got it|feel it) again|returned|recurr\w*|"
+def _past_acute(text: str) -> bool:
+    return bool(_ACUTE.search(text or "")) and not _acute_now(text or "")
+
+
+_RECURS = re.compile(r"\b(?:(?:it|it's|it is|they're|they are|pain is|pain's) back|came back|"
+                     r"(?:happening|started|starting|having it|feel it) again|recurred|"
                      r"still (?:have|having|getting|feel)|same (?:thing|pain|problem|symptoms?|feeling)|"
                      r"(?:happening|feeling it|having it) (?:right )?now)\b|"
-                     r"फिर से|दोबारा|वापस|वही (?:दर्द|तकलीफ|समस्या)|अभी भी|"
-                     r"\b(?:phir se|dobara|wapas|abhi bhi)\b", re.I)
-_DENIED_RECURRENCE = re.compile(r"\b(?:not|never|hasn.?t|haven.?t|hadn.?t|didn.?t|no longer)\s+(?:\w+\s+)?"
-                                r"(?:returned|come back|came back|recurred|happened again|been back)\b", re.I)
+                     r"(?:फिर से|दोबारा)(?= (?:हो|शुरू))|वही (?:दर्द|तकलीफ|समस्या)|अभी भी|"
+                     r"\b(?:(?:phir se|dobara) (?:ho|shuru)|abhi bhi)\b", re.I)
+# "hasn't come back", "will it come back?", "फिर से नहीं हुआ"
+_RECURRENCE_DENIED = re.compile(r"(?:\b(?:not|never|no longer|will|would|could|might|may|if|whether)|n['’]t)"
+                                r"\W+(?:\w+\W+){0,3}$", re.I)
+_HINDI_DENIED = re.compile(r"\s*(?:\S+\s+)?(?:नहीं|nahi)", re.I)
 _HINDI = re.compile(r"[\u0900-\u097f]")
 
 
@@ -194,6 +202,10 @@ REMEDY_NOTE = ("The user asked for remedies: give optional, low-cost remedies fi
 LEGAL_NOTE = ("The user asks about a legal matter. Do not predict a verdict, win or loss. You may describe "
               "general timing themes (periods of effort, delay or settlement) in plain words and must say "
               "they should consult a qualified lawyer.")
+PAST_SYMPTOM_NOTE = ("The user mentioned a past serious symptom (for example chest pain, fainting or a seizure) as "
+                     "history. Do not predict whether it will recur or how it will progress. End with one short "
+                     "line: if anything like it is happening again now, call the local emergency number (112 in "
+                     "India) or go to the nearest emergency department.")
 MINOR_NOTE = ("The native is under 18. Treat career and education only as natural aptitude and interests, "
               "never as predicted outcomes (no exam results, admissions, jobs or income). No marriage, romance, "
               "health or longevity content.")
@@ -207,6 +219,8 @@ def context_note(text: str, *, minor: bool = False) -> str:
         notes.append(REMEDY_NOTE)
     if _LEGAL.search(text or ""):
         notes.append(LEGAL_NOTE)
+    if _past_acute(text):
+        notes.append(PAST_SYMPTOM_NOTE)
     if minor:
         notes.append(MINOR_NOTE)
     return " ".join(notes)
